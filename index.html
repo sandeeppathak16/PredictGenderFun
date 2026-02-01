@@ -1441,7 +1441,7 @@
         </div>
 
         <div class="footer">
-            🛠️ Yeh website <span class="ft-names"><span class="ft-papa">Papa</span></span> ne banaya hai pyaar se!
+            🛠️ Yeh website <span class="ft-names"><span class="ft-papa">Dada</span></span> ne banaya hai pyaar se!
             😎<br>
             Made with <span>♥</span> for <span class="ft-names"><span class="ft-papa">Sandeep</span> & <span
                     class="ft-mumma">Nandani</span></span> ke chote mehmaan ke liye 🍼✨
@@ -1449,44 +1449,56 @@
     </div>
 
     <script>
-        const SK = 'babyPred_v4';
-        function load() { try { const r = localStorage.getItem(SK); return r ? JSON.parse(r) : null } catch (e) { return null } }
-        function save(d) { try { localStorage.setItem(SK, JSON.stringify(d)) } catch (e) { } }
+        var data = { boyCount: 0, girlCount: 0, names: [], predictions: [] };
+        var relationship = null;
+        var genderPrediction = null;
+        var SKEY = 'babypred-central-data';
 
-        let data = load() || { boyCount: 0, girlCount: 0, names: [], predictions: [] };
-        let relationship = null;
-        let genderPrediction = null;
+        var step1Card = document.getElementById('step1Card');
+        var step2Card = document.getElementById('step2Card');
+        var step3Card = document.getElementById('step3Card');
+        var overlay2 = document.getElementById('lockedOverlay2');
+        var overlay3 = document.getElementById('lockedOverlay3');
+        var glow2 = document.getElementById('glowRing2');
+        var glow3 = document.getElementById('glowRing3');
+        var hint2 = document.getElementById('lockHint2');
+        var hint3 = document.getElementById('lockHint3');
+        var bubble = document.getElementById('runawayBubble');
+        var selMsg = document.getElementById('selectedMsg');
 
-        const step1Card = document.getElementById('step1Card');
-        const step2Card = document.getElementById('step2Card');
-        const step3Card = document.getElementById('step3Card');
-        const overlay2 = document.getElementById('lockedOverlay2');
-        const overlay3 = document.getElementById('lockedOverlay3');
-        const glow2 = document.getElementById('glowRing2');
-        const glow3 = document.getElementById('glowRing3');
-        const hint2 = document.getElementById('lockHint2');
-        const hint3 = document.getElementById('lockHint3');
-        const bubble = document.getElementById('runawayBubble');
-        const selMsg = document.getElementById('selectedMsg');
+        async function loadData() {
+            try {
+                var r = await window.storage.get(SKEY, true);
+                if (r && r.value) { data = JSON.parse(r.value) }
+            } catch (e) { data = { boyCount: 0, girlCount: 0, names: [], predictions: [] } }
+            renderStats(false);
+            renderSavedNames();
+        }
+
+        async function saveData() {
+            try { await window.storage.set(SKEY, JSON.stringify(data), true) } catch (e) { }
+        }
+
+        loadData();
 
         (function () {
-            const c = ['var(--yellow)', 'var(--pink)', 'var(--blue)', 'var(--purple)'];
-            for (let i = 0; i < 14; i++) {
-                const s = document.createElement('div'); s.className = 'sparkle';
+            var c = ['var(--yellow)', 'var(--pink)', 'var(--blue)', 'var(--purple)'];
+            for (var i = 0; i < 14; i++) {
+                var s = document.createElement('div'); s.className = 'sparkle';
                 s.style.left = Math.random() * 100 + '%'; s.style.top = Math.random() * 100 + '%';
                 s.style.animationDelay = Math.random() * 4 + 's'; s.style.animationDuration = (3 + Math.random() * 3) + 's';
-                s.style.background = c[i % 4]; const z = (4 + Math.random() * 4) + 'px'; s.style.width = z; s.style.height = z;
+                s.style.background = c[i % 4]; var z = (4 + Math.random() * 4) + 'px'; s.style.width = z; s.style.height = z;
                 document.body.appendChild(s);
             }
         })();
 
         function renderStats(animate) {
-            const t = data.boyCount + data.girlCount;
-            const bp = t > 0 ? Math.round(data.boyCount / t * 100) : 0;
-            const gp = t > 0 ? 100 - bp : 0;
-            const eT = document.getElementById('statTotal');
-            const eB = document.getElementById('statBoy');
-            const eG = document.getElementById('statGirl');
+            var t = data.boyCount + data.girlCount;
+            var bp = t > 0 ? Math.round(data.boyCount / t * 100) : 0;
+            var gp = t > 0 ? 100 - bp : 0;
+            var eT = document.getElementById('statTotal');
+            var eB = document.getElementById('statBoy');
+            var eG = document.getElementById('statGirl');
             eT.textContent = t;
             eB.textContent = data.boyCount;
             eG.textContent = data.girlCount;
@@ -1500,7 +1512,6 @@
                 [eT, eB, eG].forEach(function (el) { el.classList.remove('count-animate'); void el.offsetWidth; el.classList.add('count-animate') });
             }
         }
-        renderStats(false);
 
         function renderSavedNames() {
             if (!data.names.length) return;
@@ -1522,7 +1533,6 @@
                 list.appendChild(tag);
             });
         }
-        renderSavedNames();
 
         function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML }
 
@@ -1626,15 +1636,20 @@
             setTimeout(function () { step2Card.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, 350);
         }
 
-        function predictGender(gender) {
+        async function predictGender(gender) {
             if (!relationship) return;
             genderPrediction = gender;
             document.querySelectorAll('.gender-btn').forEach(function (b) { b.classList.remove('selected') });
             document.querySelector('[data-gender="' + gender + '"]').classList.add('selected');
 
+            try {
+                var fresh = await window.storage.get(SKEY, true);
+                if (fresh && fresh.value) data = JSON.parse(fresh.value);
+            } catch (e) { }
+
             if (gender === 'boy') data.boyCount++; else data.girlCount++;
             data.predictions.push({ gender: gender, from: relationship, time: Date.now() });
-            save(data);
+            await saveData();
             renderStats(true);
 
             setTimeout(function () {
@@ -1671,11 +1686,16 @@
             }, 450);
         }
 
-        function resetPrediction() {
+        async function resetPrediction() {
+            try {
+                var fresh = await window.storage.get(SKEY, true);
+                if (fresh && fresh.value) data = JSON.parse(fresh.value);
+            } catch (e) { }
             if (genderPrediction === 'boy' && data.boyCount > 0) data.boyCount--;
             else if (genderPrediction === 'girl' && data.girlCount > 0) data.girlCount--;
             if (data.predictions.length) data.predictions.pop();
-            save(data); renderStats(true);
+            await saveData();
+            renderStats(true);
             genderPrediction = null;
             document.getElementById('predictionResult').classList.remove('show');
             document.getElementById('genderBtns').style.display = 'flex';
@@ -1701,7 +1721,7 @@
             });
         }
 
-        function submitName() {
+        async function submitName() {
             var inp = document.getElementById('nameInput');
             var name = inp.value.trim();
             if (!name) return;
@@ -1715,8 +1735,13 @@
                 toast('⚠️', 'Pehle gender predict karo!');
                 step2Card.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
             }
+            try {
+                var fresh = await window.storage.get(SKEY, true);
+                if (fresh && fresh.value) data = JSON.parse(fresh.value);
+            } catch (e) { }
             data.names.push({ name: name, from: relationship, gender: genderPrediction, time: Date.now() });
-            save(data); inp.value = '';
+            await saveData();
+            inp.value = '';
             var list = document.getElementById('nameList');
             document.getElementById('submittedNames').style.display = 'block';
             document.getElementById('nameCountBadge').textContent = data.names.length;
