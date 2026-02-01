@@ -1468,15 +1468,23 @@
 
         async function loadData() {
             try {
-                var r = await window.storage.get(SKEY, true);
-                if (r && r.value) { data = JSON.parse(r.value) }
-            } catch (e) { data = { boyCount: 0, girlCount: 0, names: [], predictions: [] } }
+                const response = await fetch('/api/data');
+                if (response.ok) {
+                    data = await response.json();
+                }
+            } catch (e) { console.error('Error loading data:', e); }
             renderStats(false);
             renderSavedNames();
         }
 
         async function saveData() {
-            try { await window.storage.set(SKEY, JSON.stringify(data), true) } catch (e) { }
+            try {
+                await fetch('/api/data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+            } catch (e) { console.error('Error saving data:', e); }
         }
 
         loadData();
@@ -1643,8 +1651,11 @@
             document.querySelector('[data-gender="' + gender + '"]').classList.add('selected');
 
             try {
-                var fresh = await window.storage.get(SKEY, true);
-                if (fresh && fresh.value) data = JSON.parse(fresh.value);
+                const response = await fetch('/api/data');
+                if (response.ok) {
+                    const fresh = await response.json();
+                    if (fresh) data = fresh;
+                }
             } catch (e) { }
 
             if (gender === 'boy') data.boyCount++; else data.girlCount++;
@@ -1688,8 +1699,11 @@
 
         async function resetPrediction() {
             try {
-                var fresh = await window.storage.get(SKEY, true);
-                if (fresh && fresh.value) data = JSON.parse(fresh.value);
+                const response = await fetch('/api/data');
+                if (response.ok) {
+                    const fresh = await response.json();
+                    if (fresh) data = fresh;
+                }
             } catch (e) { }
             if (genderPrediction === 'boy' && data.boyCount > 0) data.boyCount--;
             else if (genderPrediction === 'girl' && data.girlCount > 0) data.girlCount--;
@@ -1736,8 +1750,11 @@
                 step2Card.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
             }
             try {
-                var fresh = await window.storage.get(SKEY, true);
-                if (fresh && fresh.value) data = JSON.parse(fresh.value);
+                const response = await fetch('/api/data');
+                if (response.ok) {
+                    const fresh = await response.json();
+                    if (fresh) data = fresh;
+                }
             } catch (e) { }
             data.names.push({ name: name, from: relationship, gender: genderPrediction, time: Date.now() });
             await saveData();
