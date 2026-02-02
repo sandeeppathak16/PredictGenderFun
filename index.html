@@ -1448,12 +1448,34 @@
         </div>
     </div>
 
-    <script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, onValue, set, update, push, increment, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics.js";
+
+        // User provided config
+        const firebaseConfig = {
+            apiKey: "AIzaSyASPeADsKwsuY4ZCfZWlEWUqG4mbDdqxg0",
+            authDomain: "genderpredictfun.firebaseapp.com",
+            databaseURL: "https://genderpredictfun-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "genderpredictfun",
+            storageBucket: "genderpredictfun.firebasestorage.app",
+            messagingSenderId: "58777608993",
+            appId: "1:58777608993:web:705ab823e91e5e39b69460",
+            measurementId: "G-V4XJ3P72EW"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        const analytics = getAnalytics(app);
+
+        // Global State
         var data = { boyCount: 0, girlCount: 0, names: [], predictions: [] };
         var relationship = null;
         var genderPrediction = null;
-        var SKEY = 'babypred-central-data';
 
+        // UI Elements
         var step1Card = document.getElementById('step1Card');
         var step2Card = document.getElementById('step2Card');
         var step3Card = document.getElementById('step3Card');
@@ -1466,29 +1488,30 @@
         var bubble = document.getElementById('runawayBubble');
         var selMsg = document.getElementById('selectedMsg');
 
-        async function loadData() {
-            try {
-                const response = await fetch('/api/data');
-                if (response.ok) {
-                    data = await response.json();
-                }
-            } catch (e) { console.error('Error loading data:', e); }
+        // Real-time Listener
+        const dbRef = ref(db, '/');
+        onValue(dbRef, (snapshot) => {
+            const val = snapshot.val();
+            if (val) {
+                // Handle Arrays (Firebase stores them as objects with unique keys)
+                const namesArr = val.names ? Object.values(val.names) : [];
+                const predArr = val.predictions ? Object.values(val.predictions) : [];
+
+                data = {
+                    boyCount: val.boyCount || 0,
+                    girlCount: val.girlCount || 0,
+                    names: namesArr,
+                    predictions: predArr
+                };
+            } else {
+                // Initialize if empty
+                set(dbRef, { boyCount: 0, girlCount: 0, names: {}, predictions: {} });
+            }
             renderStats(false);
             renderSavedNames();
-        }
+        });
 
-        async function saveData() {
-            try {
-                await fetch('/api/data', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
-            } catch (e) { console.error('Error saving data:', e); }
-        }
-
-        loadData();
-
+        // Background Sparkles
         (function () {
             var c = ['var(--yellow)', 'var(--pink)', 'var(--blue)', 'var(--purple)'];
             for (var i = 0; i < 14; i++) {
@@ -1500,6 +1523,7 @@
             }
         })();
 
+        // Rendering Functions
         function renderStats(animate) {
             var t = data.boyCount + data.girlCount;
             var bp = t > 0 ? Math.round(data.boyCount / t * 100) : 0;
@@ -1528,6 +1552,10 @@
             ct.style.display = 'block';
             list.innerHTML = '';
             document.getElementById('nameCountBadge').textContent = data.names.length;
+
+            // Show recent last
+            // data.names is already sorted if we trust firebase push order approx or just display as is
+            // Let's just display all of them
             data.names.forEach(function (n) {
                 var tag = document.createElement('span');
                 var cls = 'from-other';
@@ -1544,23 +1572,17 @@
 
         function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML }
 
+        // Interaction Logic
         var msgs2 = [
-            "👆 Arre! Pehle rishta batao!",
-            "🙈 Itni jaldi nahi! Step 1 karo!",
-            "🏃‍♂️ Skip nahi hoga! Kaun ho tum?",
-            "😜 Nice try! Pehle introduce karo!",
-            "🚫 Nahi nahi! Rishta select karo!",
-            "🤭 Rules toh follow karo yaar!",
-            "👀 Pakde gaye! Upar jao! ⬆️",
-            "🎪 Galat order! Step 1 pehle!"
+            "👆 Arre! Pehle rishta batao!", "🙈 Itni jaldi nahi! Step 1 karo!",
+            "🏃‍♂️ Skip nahi hoga! Kaun ho tum?", "😜 Nice try! Pehle introduce karo!",
+            "🚫 Nahi nahi! Rishta select karo!", "🤭 Rules toh follow karo yaar!",
+            "👀 Pakde gaye! Upar jao! ⬆️", "🎪 Galat order! Step 1 pehle!"
         ];
         var msgs3 = [
-            "🔮 Pehle gender predict karo!",
-            "🙅 Ruko! Upar vote karo pehle!",
-            "😤 Boy ya Girl? Pehle decide karo!",
-            "🎯 Step 2 bula raha hai tumhe!",
-            "👆 Prediction karo toh unlock hoga!",
-            "🤔 Guess toh karo pehle yaar!"
+            "🔮 Pehle gender predict karo!", "🙅 Ruko! Upar vote karo pehle!",
+            "😤 Boy ya Girl? Pehle decide karo!", "🎯 Step 2 bula raha hai tumhe!",
+            "👆 Prediction karo toh unlock hoga!", "🤔 Guess toh karo pehle yaar!"
         ];
         var idx2 = 0, idx3 = 0, bubbleT = null;
 
@@ -1630,7 +1652,8 @@
             'Bahan': "Behna! Best sister vibes! 🥳💕"
         };
 
-        function selectRelationship(btn) {
+        // Expose functions to window (since type="module" has local scope)
+        window.selectRelationship = function (btn) {
             relationship = btn.dataset.rel;
             document.querySelectorAll('.rel-btn').forEach(function (b) { b.classList.remove('selected') });
             btn.classList.add('selected');
@@ -1642,31 +1665,38 @@
             bubble.classList.remove('visible');
             toast('🎊', 'Swagat hai, ' + relationship + '! Ab Sandeep-Nandani ke baby ka gender guess karo!');
             setTimeout(function () { step2Card.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, 350);
-        }
+        };
 
-        async function predictGender(gender) {
+        window.predictGender = function (gender) {
             if (!relationship) return;
             genderPrediction = gender;
             document.querySelectorAll('.gender-btn').forEach(function (b) { b.classList.remove('selected') });
             document.querySelector('[data-gender="' + gender + '"]').classList.add('selected');
 
-            try {
-                const response = await fetch('/api/data');
-                if (response.ok) {
-                    const fresh = await response.json();
-                    if (fresh) data = fresh;
-                }
-            } catch (e) { }
+            // Optimistic Update (Visual)
+            // Actual update happens via Firebase onValue
 
-            if (gender === 'boy') data.boyCount++; else data.girlCount++;
-            data.predictions.push({ gender: gender, from: relationship, time: Date.now() });
-            await saveData();
-            renderStats(true);
+            // Update Firebase
+            const updates = {};
+            if (gender === 'boy') {
+                updates['boyCount'] = increment(1);
+            } else {
+                updates['girlCount'] = increment(1);
+            }
+            update(ref(db), updates);
 
+            // Push prediction
+            push(ref(db, 'predictions'), { gender: gender, from: relationship, time: Date.now() });
+
+            // UI Feedback
             setTimeout(function () {
                 document.getElementById('genderBtns').style.display = 'none';
-                var total = data.boyCount + data.girlCount;
-                var pct = gender === 'boy' ? Math.round(data.boyCount / total * 100) : Math.round(data.girlCount / total * 100);
+
+                // Note: These values might lag slightly behind DB, but we use local approximation for instant feedback if needed
+                // But onValue should fire very fast. We'll rely on onValue for numbers.
+
+                var total = (data.boyCount || 0) + (data.girlCount || 0) + 1; // +1 for self estimate
+                var pct = 50; // Placeholder until sync in <50ms
 
                 if (gender === 'boy') {
                     document.getElementById('resultEmoji').textContent = '👶💙';
@@ -1688,35 +1718,30 @@
 
                 document.getElementById('predictionResult').classList.add('show');
                 launchConfetti();
-                toast(gender === 'boy' ? '💙' : '💖', 'Vote #' + total + ' recorded!');
+                toast(gender === 'boy' ? '💙' : '💖', 'Vote recorded!');
 
                 step3Card.classList.remove('locked');
                 hint3.style.display = 'none';
                 showSuggestedNames();
                 setTimeout(function () { step3Card.scrollIntoView({ behavior: 'smooth', block: 'center' }) }, 700);
             }, 450);
-        }
+        };
 
-        async function resetPrediction() {
-            try {
-                const response = await fetch('/api/data');
-                if (response.ok) {
-                    const fresh = await response.json();
-                    if (fresh) data = fresh;
-                }
-            } catch (e) { }
-            if (genderPrediction === 'boy' && data.boyCount > 0) data.boyCount--;
-            else if (genderPrediction === 'girl' && data.girlCount > 0) data.girlCount--;
-            if (data.predictions.length) data.predictions.pop();
-            await saveData();
-            renderStats(true);
+        window.resetPrediction = function () {
+            if (genderPrediction === 'boy') {
+                update(ref(db), { boyCount: increment(-1) });
+            } else if (genderPrediction === 'girl') {
+                update(ref(db), { girlCount: increment(-1) });
+            }
+            // We don't remove the prediction record to keep it simple, it's just a log.
+
             genderPrediction = null;
             document.getElementById('predictionResult').classList.remove('show');
             document.getElementById('genderBtns').style.display = 'flex';
             document.querySelectorAll('.gender-btn').forEach(function (b) { b.classList.remove('selected') });
             step3Card.classList.add('locked');
             hint3.style.display = 'block';
-        }
+        };
 
         var boyN = ['Aarav', 'Vihaan', 'Arjun', 'Reyansh', 'Vivaan', 'Dhruv', 'Kabir', 'Ansh', 'Ishaan', 'Atharv', 'Aditya', 'Shaurya', 'Om', 'Rudra', 'Arnav', 'Sai', 'Krishna', 'Advait', 'Ayaan', 'Dev'];
         var girlN = ['Aadhya', 'Ananya', 'Ishani', 'Saanvi', 'Pari', 'Aanya', 'Diya', 'Myra', 'Kiara', 'Sara', 'Prisha', 'Navya', 'Ira', 'Ahana', 'Riya', 'Meera', 'Tara', 'Aria', 'Zara', 'Nisha'];
@@ -1735,7 +1760,7 @@
             });
         }
 
-        async function submitName() {
+        window.submitName = function () {
             var inp = document.getElementById('nameInput');
             var name = inp.value.trim();
             if (!name) return;
@@ -1749,34 +1774,17 @@
                 toast('⚠️', 'Pehle gender predict karo!');
                 step2Card.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
             }
-            try {
-                const response = await fetch('/api/data');
-                if (response.ok) {
-                    const fresh = await response.json();
-                    if (fresh) data = fresh;
-                }
-            } catch (e) { }
-            data.names.push({ name: name, from: relationship, gender: genderPrediction, time: Date.now() });
-            await saveData();
+
+            // Push to Firebase
+            push(ref(db, 'names'), { name: name, from: relationship, gender: genderPrediction, time: Date.now() });
+
             inp.value = '';
-            var list = document.getElementById('nameList');
-            document.getElementById('submittedNames').style.display = 'block';
-            document.getElementById('nameCountBadge').textContent = data.names.length;
-            var tag = document.createElement('span');
-            var c = 'from-other';
-            var paterSide = ['Dada', 'Dadi', 'Chacha', 'Chachi', 'Bua', 'Fufa'];
-            var materSide = ['Nana', 'Nani', 'Mama', 'Mami', 'Mausa', 'Mausi'];
-            if (paterSide.indexOf(relationship) !== -1) c = 'from-dad';
-            else if (materSide.indexOf(relationship) !== -1) c = 'from-mom';
-            tag.className = 'submitted-name ' + c;
-            var em = genderPrediction === 'boy' ? '💙' : '💖';
-            tag.innerHTML = em + ' <strong>' + esc(name) + '</strong> <span style="opacity:.7;font-size:.78rem">— by ' + esc(relationship) + '</span>';
-            list.appendChild(tag);
             miniConfetti();
             toast('✨', '"' + name + '" add ho gaya! Sandeep-Nandani ko pasand aayega!');
             showSuggestedNames();
-        }
+        };
 
+        // Confetti Logic
         function launchConfetti() {
             var cv = document.getElementById('confetti-canvas'), cx = cv.getContext('2d');
             cv.width = window.innerWidth; cv.height = window.innerHeight;
